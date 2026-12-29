@@ -1,0 +1,35 @@
+<!DOCTYPE html><html lang="es"><meta charset="utf-8"><title>Tests</title><body style="font:16px system-ui;padding:16px"><h1>Tests</h1><ul id="r"></ul>
+<script type="module">
+import * as C from './js/calculos.js';
+import { rutinaInicial, CONFIG_EJEMPLO } from './js/datos.js';
+import { datosDemo } from './js/demo.js';
+import { validarBackup } from './js/estado.js';
+const res = []; const t = (n, f) => { try { f(); res.push([true, n]); } catch (e) { res.push([false, `${n}: ${e.message}`]); } };
+const ig = (a, b) => { const x = JSON.stringify(a), y = JSON.stringify(b); if (x !== y) throw new Error(`esperaba ${y}, dio ${x}`); };
+const cerca = (a, b, e = 0.1) => { if (!(Math.abs(a - b) <= e)) throw new Error(`esperaba ${b}, dio ${a}`); };
+const R = rutinaInicial();
+const S = (fecha, exId, series, extra = {}) => { const e = R.ejercicios[exId]; return { id: fecha + exId, fecha, dia: 'A', inicio: 0, fin: 36e5, ejercicios: [{ exId, nombre: e.nombre, musculo: e.musculo, equipo: e.equipo, tipo: e.tipo, min: 6, max: 8, plan: 3, salteado: false, series: series.map(([kg, reps]) => ({ kg, reps })) }], ...extra }; };
+const E = (sesiones = [], o = {}) => ({ config: { ...CONFIG_EJEMPLO }, rutina: rutinaInicial(), sesiones, diario: [], medidas: [], ...o });
+
+t('fechas: lunes, fin de mes y cambio de año', () => { ig(C.lunesDe('2026-12-27'), '2026-12-21'); ig(C.lunesDe('2026-12-28'), '2026-12-28'); ig(C.finDeMes('2028-02'), '2028-02-29'); ig(C.sumarMeses('2026-12', 1), '2027-01'); ig(C.sumarMeses('2026-01', -1), '2025-12'); });
+t('edad: cumple 25 el 7 de enero', () => { ig(C.edad('2000-01-07', '2024-12-28'), 24); ig(C.edad('2000-01-07', '2025-01-07'), 25); });
+t('Epley', () => { cerca(C.epley(60, 8), 76); ig(C.epley(100, 1), 100); });
+t('grasa Marina: 84/37,5/175', () => { cerca(C.grasaMarina(84, 37.5, 175), 16.5, 0.3); ig(C.grasaMarina(30, 37, 175), null); });
+t('grasa y ratio combinan medidas cercanas, no viejas', () => { const e = E([], { medidas: [{ fecha: '2026-01-01', cuello: 37, cintura: 84, hombros: 117 }, { fecha: '2026-01-15', cintura: 82 }, { fecha: '2026-06-01', cintura: 81 }] }); ig(C.serieGrasa(e).map(p => p.f), ['2026-01-01', '2026-01-15']); cerca(C.serieRatio(e)[1].v, 117 / 82, 0.001); });
+t('sugerencia: tope completo sube 2,5', () => ig(C.sugerencia(E([S('2026-12-01', 'press-inclinado', [[60, 8], [60, 8], [60, 8]])]), 'press-inclinado'), { tipo: 'subir', kg: 62.5, desde: 60 }));
+t('sugerencia: una serie corta o faltante mantiene', () => { ig(C.sugerencia(E([S('2026-12-01', 'press-inclinado', [[60, 8], [60, 8], [60, 7]])]), 'press-inclinado').tipo, 'mantener'); ig(C.sugerencia(E([S('2026-12-01', 'press-inclinado', [[60, 8], [60, 8]])]), 'press-inclinado').tipo, 'mantener'); });
+t('sugerencia: mancuerna va a la siguiente', () => { ig(C.siguientePeso(10, 'mancuerna', CONFIG_EJEMPLO), 12.5); ig(C.siguientePeso(11, 'mancuerna', CONFIG_EJEMPLO), 12.5); });
+t('sugerencia: pesos mixtos emparejan al mayor', () => ig(C.sugerencia(E([S('2026-12-01', 'jalon', [[75, 8], [75, 8], [70, 8]])]), 'jalon').kg, 75));
+t('día sugerido: sigue al último y da la vuelta', () => { ig(C.diaSugerido(E()).id, 'A'); ig(C.diaSugerido(E([S('2026-12-01', 'jalon', [[1, 1]], { dia: 'D' })])).id, 'A'); ig(C.diaSugerido(E([S('2026-12-01', 'jalon', [[1, 1]], { dia: 'B' })])).id, 'C'); });
+t('estancado a los 21 días exactos, no a los 20', () => { const s = ['2026-12-01', '2026-12-08', '2026-12-15'].map(f => S(f, 'jalon', [[75, 8]])); ig(C.estancados(E(s), '2026-12-22').length, 1); ig(C.estancados(E(s), '2026-12-21').length, 0); });
+t('sumar una rep corta el estancamiento', () => { const s = [S('2026-12-01', 'jalon', [[75, 7]]), S('2026-12-08', 'jalon', [[75, 7]]), S('2026-12-15', 'jalon', [[75, 8]])]; ig(C.estancados(E(s), '2026-12-28').length, 0); });
+t('ejercicio abandonado no figura estancado', () => ig(C.estancados(E(['2026-10-01', '2026-10-08', '2026-10-15'].map(f => S(f, 'jalon', [[75, 8]]))), '2026-12-28').length, 0));
+t('racha: la semana en curso no corta', () => { const s = ['2026-12-14', '2026-12-15', '2026-12-17', '2026-12-21', '2026-12-22', '2026-12-24', '2026-12-28'].map(f => S(f, 'jalon', [[75, 8]])); ig(C.racha(E(s), '2026-12-29'), 2); });
+t('proteína: sobre días anotados', () => { const p = C.proteina({ diario: [{ fecha: '2026-12-01', proteina: 'si' }, { fecha: '2026-12-02', proteina: 'no' }, { fecha: '2026-12-03', proteina: 'casi' }, { fecha: '2026-12-04' }] }, '2026-12-01', '2026-12-31'); ig([p.pct, p.dias], [33, 3]); });
+t('informe: planificadas, series, horas y cuerpo', () => { const e = E([S('2026-11-02', 'jalon', [[75, 6], [75, 6]]), S('2026-11-30', 'jalon', [[80, 6], [80, 6]])], { medidas: [{ fecha: '2026-10-30', cintura: 84 }, { fecha: '2026-11-28', cintura: 83 }] }); const i = C.generarInforme(e, '2026-11', { hoy: '2026-12-28', comida: 8 }); ig([i.sesiones, i.planificadas, i.series, i.horas], [2, 17, 4, 2]); ig(i.cuerpo.cintura.dif, -1); ig(i.top[0].exId, 'jalon'); });
+t('informe vacío no rompe', () => { const i = C.generarInforme(E(), '2026-11', { hoy: '2026-12-28' }); ig(i.sesiones, 0); C.informeMarkdown(i, CONFIG_EJEMPLO); });
+t('demo en cualquier fecha del año', () => { for (const h of ['2026-12-28', '2027-01-01', '2027-03-01', '2027-02-28', '2026-06-30']) { const d = datosDemo(h), e = E(d.sesiones, { diario: d.diario, medidas: d.medidas }); if (d.sesiones.length < 24) throw new Error(`${h}: ${d.sesiones.length} sesiones`); if (d.sesiones.some(s => s.fecha >= h || !s.demo)) throw new Error('fecha futura o sin marca'); const i = C.generarInforme(e, C.sumarMeses(C.mesDe(h), -1), { hoy: h }); if (/NaN|undefined|null/.test(C.informeMarkdown(i, CONFIG_EJEMPLO))) throw new Error('texto roto'); if (!C.estancados(e, h).length) throw new Error(`${h}: sin estancados`); if (i.top.length < 3) throw new Error('sin top'); } });
+t('backup: rechaza archivos ajenos', () => { for (const x of ['hola', '{}', '{"app":"hierro","version":1}']) { let ok = false; try { validarBackup(x); } catch { ok = true; } if (!ok) throw new Error(`aceptó ${x}`); } });
+document.getElementById('r').innerHTML = res.map(([ok, n]) => `<li>${ok ? 'OK' : 'FALLA'}: ${n.replace(/</g, '&lt;')}</li>`).join('');
+document.querySelector('h1').textContent = window.resultado = `${res.filter(r => r[0]).length} de ${res.length} pasan`;
+</script></body></html>
