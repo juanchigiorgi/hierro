@@ -1,6 +1,7 @@
 import { E, guardar, eliminar } from './estado.js';
 import { MEDIDAS } from './datos.js';
-import { serieMedida, serieGrasa, serieRatio, recordatorios } from './calculos.js';
+import { avisoAltura } from './ajustes.js';
+import { serieMedida, faltaAltura, serieGrasa, serieRatio, recordatorios } from './calculos.js';
 import { $, esc, num, signo, hoy, fechaMedia, leerNumero, acciones, cambios, toast, confirmar, campo, NUM, n2t, nav, abrirHoja } from './ui.js';
 
 let fechaSel = null;
@@ -29,7 +30,8 @@ export function vistaCuerpo() {
   const cifra = (s, d, u, t) => { const u1 = s.at(-1); return `<div><b>${u1 ? num(u1.v, d) : '–'}${u1 && u ? `<small> ${u}</small>` : ''}</b><span>${t}${s.length > 1 ? `, ${signo(u1.v - s[0].v, d)} desde el ${fechaMedia(s[0].f)}` : ''}</span></div>`; };
   return `<h1>Cuerpo</h1>
   <section class="cifras dos">${cifra(r, 2, '', 'hombros/cintura')}${cifra(g, 1, '%', 'grasa estimada')}</section>
-  <p class="suave">${g.length ? 'La grasa se calcula con la fórmula de la Marina de EE. UU. Tiene 3 a 4 puntos de error: importa la tendencia, no el número.' : `Cargá cintura y cuello para estimar la grasa.${E.config.grasaInicial ? ` Arrancaste con ${esc(E.config.grasaInicial)} a ojo.` : ""}`} ${r.length ? 'Cuanto más alta la relación hombros/cintura, más marcada la V.' : 'Cargá hombros y cintura para ver el número de tu espalda en V.'}</p>
+  ${faltaAltura(E) ? avisoAltura() : ''}
+  <p class="suave">${faltaAltura(E) ? '' : g.length ? 'La grasa se calcula con la fórmula de la Marina de EE. UU. Tiene 3 a 4 puntos de error: importa la tendencia, no el número.' : `Cargá cintura y cuello para estimar la grasa.${E.config.grasaInicial ? ` Arrancaste con ${esc(E.config.grasaInicial)} a ojo.` : ""}`} ${r.length ? 'Cuanto más alta la relación hombros/cintura, más marcada la V.' : 'Cargá hombros y cintura para ver el número de tu espalda en V.'}</p>
   ${recordatorios(E, hoy()).map(x => `<div class="aviso"><div><b>${x.texto}</b></div></div>`).join('')}
   <section class="panel" id="form-medidas"><h2>Cargar medidas</h2><p class="suave">Todas son opcionales. En gris ves la última.</p>
     <label class="campo"><span>Fecha</span><span class="entrada"><input type="date" data-c="fechaMedida" value="${f}" max="${hoy()}"></span></label>

@@ -49,6 +49,8 @@ acciones.editarPerfil = () => abrirHoja('Tu perfil', `<p class="suave">Queda gua
   ${campo('Peso de partida', `${NUM} id="p-peso"`, n2t(E.config.pesoInicial), '', 'kg')}
   <label class="campo alto"><span>Grasa a ojo (opcional)</span><input id="p-grasa" type="text" maxlength="20" placeholder="Por ejemplo, 15-18 %" value="${esc(E.config.grasaInicial)}"></label>
   <button class="btn grande" data-a="guardarPerfil">Guardar perfil</button>`);
+export const avisoAltura = () => '<div class="aviso"><div><b>Completá tu altura en Ajustes para calcular la grasa</b></div><button class="btn chico sec" data-a="irPerfil">Completar</button></div>';
+acciones.irPerfil = () => { nav.ir('ajustes'); acciones.editarPerfil(); };
 acciones.guardarPerfil = async () => {
   const nacimiento = $('#p-nac').value, altura = leerNumero($('#p-alt').value), pesoInicial = leerNumero($('#p-peso').value);
   if (!nacimiento || nacimiento >= hoy()) throw new Error('Revisá la fecha de nacimiento.');

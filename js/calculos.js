@@ -46,6 +46,8 @@ function combinar(E, a, b, fn) {
   }).filter(p => p.v != null);
 }
 export const serieGrasa = E => combinar(E, 'cintura', 'cuello', (ci, cu) => grasaMarina(ci, cu, E.config.altura));
+// Hay cintura y cuello para calcular la grasa, pero falta la altura del perfil.
+export const faltaAltura = E => !E.config.altura && combinar(E, 'cintura', 'cuello', (ci, cu) => ci > cu ? 1 : null).length > 0;
 export const serieRatio = E => combinar(E, 'hombros', 'cintura', (h, c) => h / c);
 
 export function pesoActual(E, hasta = '9999') {
@@ -122,6 +124,13 @@ export function sugerencia(E, exId) {
 const musculoDe = (E, ej) => E.rutina.ejercicios[ej.exId]?.musculo ?? ej.musculo;
 export const enRango = (E, desde, hasta) => E.sesiones.filter(s => s.fecha >= desde && s.fecha <= hasta);
 
+// Lo que ya tendría que estar hecho esta semana. El día de hoy no cuenta hasta que termina.
+export function planHastaHoy(E, hoy) {
+  const dias = E.rutina.dias.filter(d => d.dow < dow(hoy)).sort((a, b) => a.dow - b.dow);
+  const series = Object.fromEntries(MUSCULOS.map(m => [m, 0]));
+  for (const d of dias) for (const i of d.items) series[E.rutina.ejercicios[i.exId].musculo] += i.series;
+  return { dias: dias.map(d => d.id), series };
+}
 export function seriesPorMusculo(E, desde, hasta) {
   const r = Object.fromEntries(MUSCULOS.map(m => [m, 0]));
   for (const s of enRango(E, desde, hasta)) for (const ej of s.ejercicios)

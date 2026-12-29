@@ -1,9 +1,10 @@
 import { E, eliminar } from './estado.js';
 import { MUSCULOS, RANGO_SERIES } from './datos.js';
-import { lunesDe, sumarDias, enRango, seriesPorMusculo, racha, proteina, estancados, records, historial, idsEntrenados, nombreDe, serieMedida, serieGrasa, serieRatio, consejoEstancado, textoSeries, sesionesOrdenadas, sin1rm } from './calculos.js';
+import { lunesDe, sumarDias, enRango, seriesPorMusculo, planHastaHoy, faltaAltura, racha, proteina, estancados, records, historial, idsEntrenados, nombreDe, serieMedida, serieGrasa, serieRatio, consejoEstancado, textoSeries, sesionesOrdenadas, sin1rm } from './calculos.js';
 import { $, esc, num, hoy, fechaMedia, plural, acciones, cambios, toast, abrirHoja, cerrarHoja, confirmar, opciones, nav } from './ui.js';
 import { grafico } from './graficos.js';
 import { editarSesion } from './entreno.js';
+import { avisoAltura } from './ajustes.js';
 
 let semana = 'esta', rango = '90', ejSel = null, cuantas = 6;
 
@@ -14,11 +15,22 @@ export function filaMusculo(m, n, texto) {
     <div class="riel"><i class="zona" style="left:${100 * RANGO_SERIES.min / tope}%;width:${100 * (RANGO_SERIES.max - RANGO_SERIES.min) / tope}%"></i><i class="nivel" style="width:${Math.min(100, 100 * n / tope)}%"></i></div></li>`;
 }
 
+// Semana en curso: se compara con lo planificado hasta hoy, no con el objetivo de la semana entera.
+function filaEnCurso(m, n, plan) {
+  const tope = 24, cls = n < plan ? 'bajo' : n > RANGO_SERIES.max ? 'alto' : n ? 'bien' : '';
+  const estado = n < plan ? `faltan ${num(plan - n, 0)}` : n > RANGO_SERIES.max ? `más de ${RANGO_SERIES.max}` : plan ? 'al día' : n ? 'adelantado' : 'aún no toca';
+  return `<li class="${cls}"><span>${esc(m)}</span><b>${num(n)}${plan ? ` de ${num(plan)}` : ''}</b><small>${estado}</small>
+    <div class="riel"><i class="zona" style="left:0;width:${Math.min(100, 100 * plan / tope)}%"></i><i class="nivel" style="width:${Math.min(100, 100 * n / tope)}%"></i></div></li>`;
+}
+const textoPlan = dias => dias.length
+  ? `La franja marca lo planificado hasta hoy: ${dias.length === 1 ? 'día' : 'días'} ${dias.map(esc).join(', ').replace(/, ([^,]*)$/, ' y $1')}. El día de hoy se suma cuando termina.`
+  : 'Esta semana todavía no pasó ningún día de tu rutina.';
+
 export function vistaProgreso() {
   const h = hoy();
   if (!E.sesiones.length && !E.medidas.length && !E.diario.length) return `<h1>Progreso</h1><p class="vacio">Acá vas a ver tus gráficos y récords. Se llenan solos cuando guardes el primer entrenamiento.</p><button class="btn grande" data-a="irA" data-v="hoy">Ir a entrenar</button>`;
   const l = semana === 'esta' ? lunesDe(h) : sumarDias(lunesDe(h), -7), fin = sumarDias(l, 6);
-  const porM = seriesPorMusculo(E, l, fin), ses = enRango(E, l, fin).length;
+  const porM = seriesPorMusculo(E, l, fin), ses = enRango(E, l, fin).length, plan = planHastaHoy(E, h);
   const pr = proteina(E, sumarDias(h, -29), h), est = estancados(E, h), rec = records(E, h), r = racha(E, h);
   const ids = idsEntrenados(E).sort((a, b) => nombreDe(E, a).localeCompare(nombreDe(E, b), 'es'));
   if (!ids.includes(ejSel)) ejSel = E.rutina.dias.flatMap(d => d.items.map(i => i.exId)).find(x => ids.includes(x)) ?? ids[0];
@@ -35,8 +47,8 @@ export function vistaProgreso() {
   </section>
 
   <section class="panel"><div class="tit"><h2>Series por músculo</h2>${opciones('Semana', [['esta', 'Esta'], ['pasada', 'Pasada']], semana, 'semana')}</div>
-    <p class="suave">La franja marca el objetivo de ${RANGO_SERIES.min} a ${RANGO_SERIES.max} por semana.</p>
-    <ul class="musculos">${MUSCULOS.map(m => filaMusculo(m, porM[m])).join('')}</ul></section>
+    <p class="suave">${semana === 'esta' ? textoPlan(plan.dias) : `La franja marca el objetivo de ${RANGO_SERIES.min} a ${RANGO_SERIES.max} por semana.`}</p>
+    <ul class="musculos">${MUSCULOS.map(m => semana === 'esta' ? filaEnCurso(m, porM[m], plan.series[m]) : filaMusculo(m, porM[m])).join('')}</ul></section>
 
   <section class="panel"><h2>Qué mejorar</h2>
     ${est.length || cortos.length ? `<ul class="mejorar">
@@ -60,7 +72,8 @@ export function despuesProgreso() {
   pintarEj();
   grafico($('#g-peso'), { titulo: 'Peso', unidad: 'kg', series: [{ nombre: 'Peso', clase: 'c1', puntos: cortar(serieMedida(E, 'peso')) }] });
   grafico($('#g-cintura'), { titulo: 'Cintura', unidad: 'cm', series: [{ nombre: 'Cintura', clase: 'c1', puntos: cortar(serieMedida(E, 'cintura')) }] });
-  grafico($('#g-grasa'), { titulo: 'Porcentaje de grasa estimado', unidad: '%', series: [{ nombre: 'Grasa', clase: 'c1', puntos: cortar(serieGrasa(E)) }] });
+  if (faltaAltura(E)) $('#g-grasa').innerHTML = avisoAltura();
+  else grafico($('#g-grasa'), { titulo: 'Porcentaje de grasa estimado', unidad: '%', series: [{ nombre: 'Grasa', clase: 'c1', puntos: cortar(serieGrasa(E)) }] });
   grafico($('#g-ratio'), { titulo: 'Relación hombros/cintura', dec: 2, series: [{ nombre: 'Hombros/cintura', clase: 'c1', puntos: cortar(serieRatio(E)) }] });
 }
 function pintarEj() {
