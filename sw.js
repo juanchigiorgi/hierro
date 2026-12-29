@@ -1,6 +1,6 @@
 // Guarda la app en el teléfono para que abra sin señal.
 // Si cambiás cualquier archivo, subí este número: es lo que avisa que hay versión nueva.
-const VERSION = 'hierro-v2';
+const VERSION = 'hierro-v3';
 const ARCHIVOS = [
   './', 'index.html', 'manifest.webmanifest', 'css/estilos.css',
   ...['app', 'ajustes', 'calculos', 'cuerpo', 'datos', 'db', 'demo', 'entreno', 'estado', 'graficos', 'hoy', 'informes', 'progreso', 'ui'].map(f => `js/${f}.js`),
